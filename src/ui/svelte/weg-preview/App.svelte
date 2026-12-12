@@ -12,6 +12,7 @@
     type LivePreviewStatus,
     visiblePreviewTargets,
   } from "./livePreview.ts";
+  import { PeekController } from "./peek.ts";
 
   /** Surfaces are released if the hide fade did not reach opacity 0 by then (no animation). */
   const HIDE_RELEASE_MS = 250;
@@ -34,6 +35,10 @@
     update: (session, frame) => invoke(SeelenCommand.UpdateWindowPreviews, { session, ...frame }),
     clear: (session) => invoke(SeelenCommand.ClearWindowPreviews, { session }),
   }, onLiveStatus);
+
+  const peek = new PeekController((id) => {
+    invoke(SeelenCommand.WegPeekWindow, { id }).catch(console.error);
+  });
 
   function onLiveStatus(status: LivePreviewStatus, sent: LivePreviewFrame): void {
     if (!status.visible) {
@@ -106,17 +111,21 @@
   }
 
   function onClickPreview(hwnd: string): void {
+    peek.end();
     invoke(SeelenCommand.WegToggleWindowState, { id: hwnd, wasFocused: false });
     widget.hide();
   }
 
   function onClosePreview(e: MouseEvent, hwnd: string): void {
     e.stopPropagation();
+    peek.end();
     invoke(SeelenCommand.WegCloseApp, { id: hwnd });
   }
 
   function onAuxClickPreview(e: MouseEvent, hwnd: string): void {
-    if (e.button === 1) invoke(SeelenCommand.WegCloseApp, { id: hwnd });
+    if (e.button !== 1) return;
+    peek.end();
+    invoke(SeelenCommand.WegCloseApp, { id: hwnd });
   }
 
   onMount(() => {
@@ -129,6 +138,7 @@
         invalidate();
         return;
       }
+      peek.end();
       schedule();
       releaseTimer = setTimeout(() => {
         if (!widget.visible) release();
@@ -137,6 +147,7 @@
     return () => {
       observer.disconnect();
       unsubscribe();
+      peek.end();
       release();
     };
   });
@@ -163,6 +174,10 @@
 
   // Cards were added, removed or replaced: their rectangles moved.
   $effect(() => {
+    // The peeked window is gone (closed, or the popup now shows another dock item).
+    if (peek.active && !previewState.currentInteractables.some((win) => win.id === peek.active)) {
+      peek.end();
+    }
     if (previewState.currentInteractables.length === 0) {
       widget.hide();
       return;
@@ -195,6 +210,8 @@
           class="weg-item-preview-image-container"
           data-preview-hwnd={win.id}
           aria-label={win.title}
+          onmouseenter={() => peek.enter(win.id)}
+          onmouseleave={() => peek.leave(win.id)}
           onclick={() => onClickPreview(win.id)}
           onauxclick={(e) => onAuxClickPreview(e, win.id)}
         >
