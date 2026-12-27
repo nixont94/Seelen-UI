@@ -1,4 +1,5 @@
 pub mod cli;
+mod label_conflict;
 pub mod loader;
 pub mod manager;
 pub mod permissions;

@@ -8,6 +8,11 @@ impl AppError {
     pub fn code(&self) -> u16 {
         self.code
     }
+
+    /// The label of a new window/webview is still in use by a previous one.
+    pub fn is_label_conflict(&self) -> bool {
+        self.msg.contains("LabelAlreadyExists")
+    }
 }
 
 macro_rules! define_app_errors {

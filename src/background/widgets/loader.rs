@@ -16,6 +16,7 @@ use uuid::Uuid;
 
 use crate::{
     app::get_app_handle,
+    error::AppError,
     get_tokio_handle,
     resources::RESOURCES,
     state::FULL_STATE,
@@ -23,6 +24,7 @@ use crate::{
     utils::lock_free::SyncHashMap,
     widgets::{
         WidgetWebviewLabel, flush_pending_trigger,
+        label_conflict::retry_on_conflict,
         manager::{GAME_MODE_ACTIVE, WIDGET_MANAGER},
         notify_widget_statuses_change,
         webview::{self, WidgetWebview},
@@ -390,7 +392,13 @@ pub struct WebviewCreation {
 
 impl WebviewCreation {
     pub fn execute(self) {
-        let window = match WidgetWebview::create(&self.definition, &self.label, self.owner_hwnd) {
+        let window = retry_on_conflict(
+            || WidgetWebview::create(&self.definition, &self.label, self.owner_hwnd),
+            AppError::is_label_conflict,
+            || self.with_pod(|_| ()).is_some(),
+            std::thread::sleep,
+        );
+        let window = match window {
             Ok(window) => window,
             Err(err) => {
                 log::error!("Failed to create webview {}: {err}", self.label);
