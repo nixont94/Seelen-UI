@@ -1,5 +1,6 @@
 import { mount } from "svelte";
 import App from "./App.svelte";
+import { disableMiddleClickAutoscroll } from "libs/ui/svelte/utils/middleClick.ts";
 import { Widget } from "@seelen-ui/lib";
 
 import "@seelen-ui/lib/styles/reset.css";
@@ -12,6 +13,8 @@ await Widget.self.init({
   toggleOnTrigger: false,
   // closeOnHide: false,
 });
+
+disableMiddleClickAutoscroll();
 
 mount(App, {
   target: root,

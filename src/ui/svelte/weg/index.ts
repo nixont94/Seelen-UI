@@ -1,6 +1,7 @@
 import { getRootContainer } from "libs/ui/react/utils/index.ts";
 import { mount } from "svelte";
 import App from "./App.svelte";
+import { disableMiddleClickAutoscroll } from "libs/ui/svelte/utils/middleClick.ts";
 import { SeelenCommand, Widget } from "@seelen-ui/lib";
 import { invoke } from "@tauri-apps/api/core";
 
@@ -9,6 +10,8 @@ import "@seelen-ui/lib/styles/reset.css";
 import "./styles/global.css";
 
 await Widget.getCurrent().init();
+
+disableMiddleClickAutoscroll();
 
 mount(App, {
   target: getRootContainer(),
