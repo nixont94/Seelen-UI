@@ -8,6 +8,9 @@ pub trait AppManagementSystem: Sized + Send + Sync {
     /// Launches Seelen UI on the interactive session, with the user's (non elevated) token.
     fn launch_app(&self) -> Result<()>;
 
+    /// Whether there is a Seelen UI process on the current OS user session.
+    fn is_app_running(&self) -> bool;
+
     /// Kills every Seelen UI process of the current OS user session.
     fn kill_app_instances(&self) -> Result<()>;
 }

@@ -1,3 +1,4 @@
+mod health;
 mod power;
 #[cfg(windows)]
 mod windows;
@@ -12,6 +13,7 @@ use slu_ipc::{AppIpc, IPC};
 use crate::{error::Result, exit, log_error};
 
 use super::domain::AppManagementSystem;
+use health::MissedProbes;
 use power::PowerState;
 
 #[cfg(windows)]
@@ -87,6 +89,7 @@ impl AppManager {
         // the app can still drop its pipe while it re-initializes after waking up.
         let mut grace_ends_on_connect = app_just_launched;
         let mut last_awake = 0;
+        let mut missed_probes = MissedProbes::default();
 
         loop {
             std::thread::sleep(Duration::from_secs(1));
@@ -106,6 +109,7 @@ impl AppManager {
                 // grace window so the app has time to restore its IPC pipe.
                 last_awake = awake;
                 crash_count = 0;
+                missed_probes.reset();
                 app_was_connected = true;
                 grace_until = Some(Instant::now() + RESUME_GRACE);
                 grace_ends_on_connect = false;
@@ -124,6 +128,7 @@ impl AppManager {
                     crash_count = 0;
                 }
                 app_was_connected = true;
+                missed_probes.reset();
                 // The app is up: the remaining startup grace must not hide a later crash.
                 if grace_ends_on_connect {
                     grace_until = None;
@@ -146,6 +151,11 @@ impl AppManager {
             if !self.power.still_awake(awake) {
                 continue;
             }
+            if !missed_probes.register(self.platform.is_app_running()) {
+                log::warn!("Seelen UI is running but did not answer the health check.");
+                continue;
+            }
+            missed_probes.reset();
             app_was_connected = false;
             crash_count += 1;
             log::warn!("Seelen UI is not running (failure #{crash_count}/{MAX_CRASHES}).");

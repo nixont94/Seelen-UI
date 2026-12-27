@@ -33,12 +33,27 @@ impl AppManagementSystem for WindowsAppManagement {
         Ok(())
     }
 
-    fn kill_app_instances(&self) -> Result<()> {
-        let current_session = WindowsApi::current_session_id();
-
+    fn is_app_running(&self) -> bool {
         let mut sys = sysinfo::System::new();
-        sys.refresh_processes(ProcessesToUpdate::All, true);
-        let instances = sys.processes().values().filter(|p| {
+        !app_instances(&mut sys).is_empty()
+    }
+
+    fn kill_app_instances(&self) -> Result<()> {
+        let mut sys = sysinfo::System::new();
+        for instance in app_instances(&mut sys) {
+            instance.kill();
+        }
+        Ok(())
+    }
+}
+
+/// App processes of the current session.
+fn app_instances(sys: &mut sysinfo::System) -> Vec<&sysinfo::Process> {
+    let current_session = WindowsApi::current_session_id();
+    sys.refresh_processes(ProcessesToUpdate::All, true);
+    sys.processes()
+        .values()
+        .filter(|p| {
             if !p.exe().is_some_and(|path| path.ends_with(APP_EXE_NAME)) {
                 return false;
             }
@@ -46,10 +61,6 @@ impl AppManagementSystem for WindowsAppManagement {
             let in_session =
                 unsafe { ProcessIdToSessionId(p.pid().as_u32(), &mut session_id).is_ok() };
             in_session && session_id == current_session
-        });
-        for instance in instances {
-            instance.kill();
-        }
-        Ok(())
-    }
+        })
+        .collect()
 }
